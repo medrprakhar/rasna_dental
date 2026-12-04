@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0a1a30">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Rasna Reception</title>
+<link rel="icon" href="/rasna-emblem.svg">
+<style>
+:root{--navy:#0a1a30;--teal:#2b8579;--ink:#1a1a1a;--muted:#5b6670;--line:#d3d9de;--bg:#eef1f3;--card:#fff;--warn:#b42318;--ok:#18794e;--chip:#f3f6f8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+header{background:var(--navy);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:5}
+header b{font-size:17px}
+header small{opacity:.8}
+main{max-width:560px;margin:0 auto;padding:12px 16px 40px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+h2{margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--teal)}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+input,textarea{font:inherit;font-size:17px;border:1px solid var(--line);border-radius:8px;padding:11px 12px;width:100%;background:#fff;color:var(--ink)}
+input:focus,textarea:focus{outline:2px solid var(--teal);border-color:var(--teal)}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+button{font:inherit;font-size:16px;border-radius:10px;padding:12px 14px;border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer}
+button.pri{background:var(--navy);color:#fff}
+button.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+button.sm{font-size:14px;padding:7px 10px;border-radius:8px}
+button:disabled{opacity:.5}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:10px 6px}
+.seg button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.msg{display:none;border-radius:8px;padding:10px 12px;font-size:15px}
+.msg.on{display:block}
+.msg.err{background:#fdecea;color:var(--warn)}
+.msg.okk{background:#e7f5ee;color:var(--ok)}
+.msg.wrn{background:#fff6e5;color:#8a5a00}
+.p{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.p .n{flex:1;min-width:0}
+.p .n b{color:var(--navy)}
+.p small{color:var(--muted);display:block}
+.tag{font-size:12px;border-radius:999px;padding:3px 9px;border:1px solid var(--line);white-space:nowrap}
+.tag.w{border-color:var(--teal);color:var(--teal)}
+.note{font-size:14px;color:var(--muted)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header><div><b>Rasna Reception</b><br><small id="hDate"></small></div><button class="sm" id="btnReset" type="button" style="background:transparent;color:#fff;border-color:#fff">New</button></header>
+<main>
+ <div class="card hide" id="cSetup">
+  <h2>Setup needed</h2>
+  <p class="note" style="margin:0">This phone isn't connected yet. Open the setup link the doctor sent on this phone once, then save it to the home screen.</p>
+ </div>
+
+ <div class="card" id="cFind">
+  <h2>1. Phone number</h2>
+  <div class="row">
+   <input type="tel" id="phone" inputmode="numeric" maxlength="14" placeholder="10-digit mobile" autocomplete="off">
+   <button class="pri" id="btnFind" type="button" style="flex:0 0 auto">Find</button>
+  </div>
+  <button class="sm" id="btnNoPhone" type="button" style="align-self:flex-start">Patient has no phone</button>
+  <div class="msg" id="fMsg"></div>
+  <div id="hits" style="display:flex;flex-direction:column;gap:8px"></div>
+ </div>
+
+ <div class="card hide" id="cNew">
+  <h2>2. New patient</h2>
+  <label>Full name<input type="text" id="nName" autocomplete="off" autocapitalize="words"></label>
+  <div class="row">
+   <label>Age<input type="tel" id="nAge" inputmode="numeric" maxlength="3" autocomplete="off"></label>
+   <label style="flex:2">Sex<div class="seg" id="nSex"><button type="button" data-v="Male">Male</button><button type="button" data-v="Female">Female</button><button type="button" data-v="Other">Other</button></div></label>
+  </div>
+  <label>Phone<input type="tel" id="nPhone" inputmode="numeric" maxlength="14" autocomplete="off"></label>
+  <label>Address / village<input type="text" id="nAddr" autocomplete="off"></label>
+  <label>Aadhaar number (if the patient gives it)<input type="tel" id="nAadhaar" inputmode="numeric" maxlength="14" placeholder="12 digits" autocomplete="off"></label>
+  <div class="msg" id="nMsg"></div>
+  <button class="ok" id="btnReg" type="button">Register and add to today's list</button>
+ </div>
+
+ <div class="card">
+  <div class="row"><h2 style="flex:1">Today's list</h2><button class="sm" id="btnQ" type="button" style="flex:0 0 auto">Refresh</button></div>
+  <div class="msg" id="qMsg"></div>
+  <div id="qList" style="display:flex;flex-direction:column;gap:8px"></div>
+ </div>
+</main>
+<script>
+(function(){
+var URL_DEFAULT='https://script.google.com/macros/s/AKfycbxy4VzObNNfSFZsHl-gBnP3WWS25h_DnV6oGlpw57XBl_P0itSkmqgGzUFjtAuz_oY/exec';
+var $=function(i){return document.getElementById(i);};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+// one-time setup from link: #k=KEY
+(function(){var m=/[#&]k=([^&]+)/.exec(location.hash||'');if(m){lsSet('rr_key',decodeURIComponent(m[1]));try{history.replaceState(null,'',location.pathname);}catch(e){location.hash='';}}})();
+var KEY=lsGet('rr_key')||'',URL=lsGet('rr_url')||URL_DEFAULT;
+var hits=[],sex='',curPhone='',pendingReg=null,dupOk=false;
+$('hDate').textContent=new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+if(!KEY){$('cSetup').classList.remove('hide');$('cFind').classList.add('hide');}
+
+function d10(s){return String(s||'').replace(/\D/g,'').slice(-10);}
+function say(id,t,k){var m=$(id);m.textContent=t;m.className='msg on '+(k||'okk');}
+function off(id){$(id).className='msg';}
+function post(action,payload){
+ var body=JSON.stringify(Object.assign({token:KEY,action:action},payload||{}));
+ return fetch(URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body}).then(function(r){return r.json();}).then(function(j){if(!j.ok)throw new Error(j.error||'Sheet error');return j;});
+}
+function getQ(){return fetch(URL+'?action=queue&token='+encodeURIComponent(KEY)).then(function(r){return r.json();}).then(function(j){if(!j.ok)throw new Error(j.error||'Sheet error');return j;});}
+
+// Aadhaar check (Verhoeff)
+var vd=[[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
+var vp=[[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];
+function aadhaarOk(n){if(!/^[2-9]\d{11}$/.test(n))return false;var c=0,a=n.split('').reverse();for(var i=0;i<a.length;i++)c=vd[c][vp[i%8][+a[i]]];return c===0;}
+$('nAadhaar').addEventListener('input',function(){var v=this.value.replace(/\D/g,'').slice(0,12);this.value=v.replace(/(\d{4})(?=\d)/g,'$1 ');});
+
+// name similarity for duplicate warning
+function norm(s){return String(s||'').toLowerCase().replace(/[^a-zऀ-ॿ ]/g,'').replace(/ee/g,'i').replace(/oo/g,'u').replace(/aa/g,'a').replace(/(.)\1+/g,'$1').replace(/\s+/g,' ').trim();}
+function lev(a,b){var m=a.length,n=b.length,d=[],i,j;for(i=0;i<=m;i++)d[i]=[i];for(j=0;j<=n;j++)d[0][j]=j;for(i=1;i<=m;i++)for(j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n];}
+function similar(a,b){a=norm(a);b=norm(b);if(!a||!b)return false;if(a===b)return true;var fa=a.split(' ')[0],fb=b.split(' ')[0];return lev(fa,fb)<=1||lev(a,b)<=2;}
+
+function renderHits(){
+ var h='';
+ if(hits.length){h+='<div class="note">'+hits.length+' patient'+(hits.length>1?'s':'')+' on this number. Tap the one who has come:</div>';
+  h+=hits.map(function(p,i){return '<div class="p"><div class="n"><b>'+esc(p['Name']||'(no name)')+'</b> '+esc([p['Age'],p['Sex']].filter(Boolean).join(' '))+'<small>'+esc([p['Patient ID'],p['Address'],p['Aadhaar last4']?'Aadhaar ••'+p['Aadhaar last4']:''].filter(Boolean).join(' · '))+'</small></div><button class="pri sm" type="button" data-add="'+i+'">Add to list</button></div>';}).join('');
+ }else h+='<div class="note">No patient found on this number.</div>';
+ h+='<button type="button" id="btnAddNew">+ New patient on this number</button>';
+ $('hits').innerHTML=h;
+}
+function find(){
+ var ph=d10($('phone').value);off('fMsg');
+ if(ph.length!==10){say('fMsg','Enter a 10-digit mobile number.','err');return;}
+ curPhone=ph;$('btnFind').disabled=true;$('btnFind').textContent='…';$('cNew').classList.add('hide');$('hits').innerHTML='';
+ post('lookup',{phone:ph}).then(function(j){hits=j.patients||[];renderHits();}).catch(function(e){say('fMsg','Could not search ('+e.message+'). Check the internet and tap Find again.','err');}).then(function(){$('btnFind').disabled=false;$('btnFind').textContent='Find';});
+}
+$('btnFind').addEventListener('click',find);
+$('phone').addEventListener('keydown',function(e){if(e.key==='Enter')find();});
+$('phone').addEventListener('input',function(){if(d10(this.value).length===10&&this.value.replace(/\D/g,'').length>=10)find();});
+$('btnNoPhone').addEventListener('click',function(){curPhone='';hits=[];$('hits').innerHTML='';openNew('');});
+$('hits').addEventListener('click',function(e){
+ var b=e.target.closest('button');if(!b)return;
+ if(b.id==='btnAddNew'){openNew(curPhone);return;}
+ if(b.dataset.add!=null){var p=hits[+b.dataset.add];b.disabled=true;b.textContent='Adding…';
+  register({'Patient ID':p['Patient ID'],'Name':p['Name']},function(ok){if(!ok){b.disabled=false;b.textContent='Add to list';}},'fMsg');}
+});
+function openNew(ph){
+ ['nName','nAge','nAddr','nAadhaar'].forEach(function(i){$(i).value='';});$('nPhone').value=ph||'';sex='';dupOk=false;
+ [].forEach.call($('nSex').children,function(x){x.classList.remove('on');});off('nMsg');
+ $('cNew').classList.remove('hide');$('nName').focus();$('cNew').scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('nSex').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;sex=b.dataset.v;[].forEach.call(this.children,function(x){x.classList.toggle('on',x===b);});});
+$('nName').addEventListener('input',function(){dupOk=false;});
+$('btnReg').addEventListener('click',function(){
+ off('nMsg');
+ var name=$('nName').value.trim().replace(/\s+/g,' '),age=$('nAge').value.replace(/\D/g,''),ph=d10($('nPhone').value),addr=$('nAddr').value.trim(),aa=$('nAadhaar').value.replace(/\D/g,'');
+ if(!name){say('nMsg','Enter the patient name.','err');return;}
+ if(!age){say('nMsg','Enter the age.','err');return;}
+ if(!sex){say('nMsg','Choose Male, Female or Other.','err');return;}
+ if($('nPhone').value.trim()&&ph.length!==10){say('nMsg','The phone number should have 10 digits.','err');return;}
+ if(aa&&!aadhaarOk(aa)){say('nMsg','This Aadhaar number looks wrong. Check the 12 digits on the card, or leave it empty.','err');return;}
+ if(!dupOk&&ph&&ph===curPhone){var d=hits.filter(function(p){return similar(p['Name'],name);})[0];
+  if(d){dupOk=true;say('nMsg',(d['Name']||'')+' ('+d['Patient ID']+') is already on this number. If it is the same person, go back and tap "Add to list" next to them. If it is a different person, tap Register again.','wrn');return;}}
+ var rec={'Name':name,'Age':age,'Sex':sex,'Phone':ph,'Address':addr};if(aa)rec['Aadhaar number']=aa;
+ $('btnReg').disabled=true;
+ register(rec,function(ok){$('btnReg').disabled=false;if(ok){$('cNew').classList.add('hide');}},'nMsg');
+});
+function register(rec,done,msgId){
+ pendingReg={rec:rec,done:done,msgId:msgId};
+ post('register',{record:rec}).then(function(j){
+  pendingReg=null;
+  say('fMsg',(j.already?'Already on today\'s list: ':'Added to today\'s list: ')+(j.record['Name']||'')+' (ID '+j.record['Patient ID']+').','okk');
+  if(msgId!=='fMsg')off(msgId);
+  $('hits').innerHTML='';$('phone').value='';hits=[];curPhone='';
+  done(true);loadQ();window.scrollTo({top:0,behavior:'smooth'});
+ }).catch(function(e){
+  say(msgId,'Not saved ('+e.message+'). Tap here to try again.','err');
+  $(msgId).onclick=function(){if(pendingReg){$(msgId).onclick=null;say(msgId,'Trying again…','wrn');register(pendingReg.rec,pendingReg.done,pendingReg.msgId);}};
+  done(false);
+ });
+}
+function loadQ(){
+ if(!KEY)return;off('qMsg');
+ getQ().then(function(j){
+  var q=j.queue||[];
+  if(!q.length){$('qList').innerHTML='<div class="note">No patients yet today.</div>';return;}
+  $('qList').innerHTML=q.map(function(x){var w=x.status==='Waiting';return '<div class="p"'+(w?'':' style="opacity:.6"')+'><div class="n"><b>'+esc(x.name)+'</b> '+esc([x.age,x.sex].filter(Boolean).join(' '))+'<small>'+esc([x.time,x.pid].filter(Boolean).join(' · '))+'</small></div><span class="tag'+(w?' w':'')+'">'+esc(x.status)+'</span></div>';}).join('');
+ }).catch(function(e){say('qMsg','Could not load the list ('+e.message+').','err');});
+}
+$('btnQ').addEventListener('click',loadQ);
+$('btnReset').addEventListener('click',function(){$('phone').value='';$('hits').innerHTML='';hits=[];curPhone='';$('cNew').classList.add('hide');off('fMsg');off('nMsg');$('phone').focus();loadQ();});
+loadQ();setInterval(loadQ,60000);
+})();
+</script>
+</body>
+</html>

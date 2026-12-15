@@ -79,8 +79,23 @@ button:disabled{opacity:.5}
   <button class="ok" id="btnReg" type="button">Register and add to today's list</button>
  </div>
 
- <div class="card">
-  <div class="row"><h2 style="flex:1">Today's list</h2><button class="sm" id="btnQ" type="button" style="flex:0 0 auto">Refresh</button></div>
+ <div class="card hide" id="cEdit">
+<h2>Edit patient details</h2>
+<div class="note" id="eWho"></div>
+<label>Full name<input type="text" id="eName" autocomplete="off" autocapitalize="words"></label>
+<div class="row">
+<label>Age<input type="tel" id="eAge" inputmode="numeric" maxlength="3" autocomplete="off"></label>
+<label style="flex:2">Sex<div class="seg" id="eSex"><button type="button" data-v="Male">Male</button><button type="button" data-v="Female">Female</button><button type="button" data-v="Other">Other</button></div></label>
+</div>
+<label>Phone<input type="tel" id="ePhone" inputmode="numeric" maxlength="14" autocomplete="off"></label>
+<label>Address / village<input type="text" id="eAddr" autocomplete="off"></label>
+<label>Aadhaar number<input type="tel" id="eAadhaar" inputmode="numeric" maxlength="14" autocomplete="off"></label>
+<div class="msg" id="eMsg"></div>
+<div class="row"><button class="ok" id="btnESave" type="button">Save changes</button><button id="btnECancel" type="button" style="flex:0 0 auto">Cancel</button></div>
+</div>
+
+<div class="card">
+<div class="row"><h2 style="flex:1">Today's list</h2><button class="sm" id="btnQ" type="button" style="flex:0 0 auto">Refresh</button></div>
   <div class="msg" id="qMsg"></div>
   <div id="qList" style="display:flex;flex-direction:column;gap:8px"></div>
  </div>
@@ -122,7 +137,7 @@ function similar(a,b){a=norm(a);b=norm(b);if(!a||!b)return false;if(a===b)return
 function renderHits(){
  var h='';
  if(hits.length){h+='<div class="note">'+hits.length+' patient'+(hits.length>1?'s':'')+' on this number. Tap the one who has come:</div>';
-  h+=hits.map(function(p,i){return '<div class="p"><div class="n"><b>'+esc(p['Name']||'(no name)')+'</b> '+esc([p['Age'],p['Sex']].filter(Boolean).join(' '))+'<small>'+esc([p['Patient ID'],p['Address'],p['Aadhaar last4']?'Aadhaar ••'+p['Aadhaar last4']:''].filter(Boolean).join(' · '))+'</small></div><button class="pri sm" type="button" data-add="'+i+'">Add to list</button></div>';}).join('');
+  h+=hits.map(function(p,i){return '<div class="p"><div class="n"><b>'+esc(p['Name']||'(no name)')+'</b> '+esc([p['Age'],p['Sex']].filter(Boolean).join(' '))+'<small>'+esc([p['Patient ID'],p['Address'],p['Aadhaar last4']?'Aadhaar ••'+p['Aadhaar last4']:''].filter(Boolean).join(' · '))+'</small></div><div style="display:flex;flex-direction:column;gap:6px;flex:0 0 auto"><button class="pri sm" type="button" data-add="'+i+'">Add to list</button><button class="sm" type="button" data-edit="'+i+'">Edit</button></div></div>';}).join('');
  }else h+='<div class="note">No patient found on this number.</div>';
  h+='<button type="button" id="btnAddNew">+ New patient on this number</button>';
  $('hits').innerHTML=h;
@@ -140,6 +155,7 @@ $('btnNoPhone').addEventListener('click',function(){curPhone='';hits=[];$('hits'
 $('hits').addEventListener('click',function(e){
  var b=e.target.closest('button');if(!b)return;
  if(b.id==='btnAddNew'){openNew(curPhone);return;}
+if(b.dataset.edit!=null){openEdit(hits[+b.dataset.edit],'hit');return;}
  if(b.dataset.add!=null){var p=hits[+b.dataset.add];b.disabled=true;b.textContent='Adding…';
   register({'Patient ID':p['Patient ID'],'Name':p['Name']},function(ok){if(!ok){b.disabled=false;b.textContent='Add to list';}},'fMsg');}
 });
@@ -183,11 +199,44 @@ function loadQ(){
  getQ().then(function(j){
   var q=j.queue||[];
   if(!q.length){$('qList').innerHTML='<div class="note">No patients yet today.</div>';return;}
-  $('qList').innerHTML=q.map(function(x){var w=x.status==='Waiting';return '<div class="p"'+(w?'':' style="opacity:.6"')+'><div class="n"><b>'+esc(x.name)+'</b> '+esc([x.age,x.sex].filter(Boolean).join(' '))+'<small>'+esc([x.time,x.pid].filter(Boolean).join(' · '))+'</small></div><span class="tag'+(w?' w':'')+'">'+esc(x.status)+'</span></div>';}).join('');
+  $('qList').innerHTML=q.map(function(x){var w=x.status==='Waiting';return '<div class="p"'+(w?'':' style="opacity:.6"')+'><div class="n"><b>'+esc(x.name)+'</b> '+esc([x.age,x.sex].filter(Boolean).join(' '))+'<small>'+esc([x.time,x.pid].filter(Boolean).join(' · '))+'</small></div><div style="display:flex;align-items:center;gap:6px;flex:0 0 auto"><span class="tag'+(w?' w':'')+'">'+esc(x.status)+'</span><button class="sm" type="button" data-qedit="'+esc(x.pid)+'">Edit</button></div></div>';}).join('');
  }).catch(function(e){say('qMsg','Could not load the list ('+e.message+').','err');});
 }
 $('btnQ').addEventListener('click',loadQ);
-$('btnReset').addEventListener('click',function(){$('phone').value='';$('hits').innerHTML='';hits=[];curPhone='';$('cNew').classList.add('hide');off('fMsg');off('nMsg');$('phone').focus();loadQ();});
+$('qList').addEventListener('click',function(e){var b=e.target.closest('[data-qedit]');if(!b)return;var pid=b.dataset.qedit;b.disabled=true;b.textContent='…';
+post('recGet',{pid:pid}).then(function(j){openEdit(j.patient,'queue');}).catch(function(err){say('qMsg','Could not open ('+err.message+').','err');}).then(function(){b.disabled=false;b.textContent='Edit';});});
+var ed=null,eSex='',ePhoneOk=false;
+function openEdit(p,from){
+ed={orig:p,from:from};eSex=p['Sex']||'';ePhoneOk=false;off('eMsg');
+$('eWho').textContent='ID '+(p['Patient ID']||'')+'. Change only what is wrong, then tap Save.';
+$('eName').value=p['Name']||'';$('eAge').value=p['Age']||'';$('ePhone').value=p['Phone']||'';$('eAddr').value=p['Address']||'';$('eAadhaar').value='';
+$('eAadhaar').placeholder=p['Aadhaar last4']?'On file: ••'+p['Aadhaar last4']+' (type only to change)':'Not on file (optional)';
+[].forEach.call($('eSex').children,function(x){x.classList.toggle('on',x.dataset.v===eSex);});
+$('cNew').classList.add('hide');$('cEdit').classList.remove('hide');$('cEdit').scrollIntoView({behavior:'smooth',block:'start'});
+}
+$('eSex').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;eSex=b.dataset.v;[].forEach.call(this.children,function(x){x.classList.toggle('on',x===b);});});
+$('eAadhaar').addEventListener('input',function(){var v=this.value.replace(/\D/g,'').slice(0,12);this.value=v.replace(/(\d{4})(?=\d)/g,'$1 ');});
+$('ePhone').addEventListener('input',function(){ePhoneOk=false;});
+$('btnECancel').addEventListener('click',function(){ed=null;$('cEdit').classList.add('hide');});
+$('btnESave').addEventListener('click',function(){
+if(!ed)return;off('eMsg');var o=ed.orig,ch={};
+var name=$('eName').value.trim().replace(/\s+/g,' '),age=$('eAge').value.replace(/\D/g,''),ph=d10($('ePhone').value),addr=$('eAddr').value.trim(),aa=$('eAadhaar').value.replace(/\D/g,'');
+if(!name){say('eMsg','The name cannot be empty.','err');return;}
+if($('ePhone').value.trim()&&ph.length!==10){say('eMsg','The phone number should have 10 digits.','err');return;}
+if(aa&&!aadhaarOk(aa)){say('eMsg','This Aadhaar number looks wrong. Check the 12 digits, or leave it empty.','err');return;}
+if(name!==(o['Name']||''))ch['Name']=name;if(age!==String(o['Age']||''))ch['Age']=age;if(eSex&&eSex!==(o['Sex']||''))ch['Sex']=eSex;
+if(ph!==d10(o['Phone']))ch['Phone']=ph;if(addr!==(o['Address']||''))ch['Address']=addr;if(aa)ch['Aadhaar number']=aa;
+if(!Object.keys(ch).length){say('eMsg','Nothing was changed.','wrn');return;}
+if(ch['Phone']!==undefined&&!ePhoneOk){ePhoneOk=true;say('eMsg','The phone number will change from '+(o['Phone']||'none')+' to '+(ph||'none')+'. Next time, this patient will be found on the new number. Tap Save again to confirm.','wrn');return;}
+$('btnESave').disabled=true;say('eMsg','Saving…','wrn');
+post('recEdit',{pid:o['Patient ID'],changes:ch}).then(function(j){
+var np=j.patient||o;
+if(ed&&ed.from==='hit'){hits=hits.map(function(h){return h['Patient ID']===np['Patient ID']?np:h;}).filter(function(h){return !curPhone||d10(h['Phone'])===curPhone;});renderHits();}
+ed=null;$('cEdit').classList.add('hide');say('fMsg','Saved changes for '+(np['Name']||'')+' (ID '+np['Patient ID']+').','okk');loadQ();window.scrollTo({top:0,behavior:'smooth'});
+}).catch(function(err){say('eMsg','Not saved ('+err.message+'). Check the internet and tap Save again.','err');}).then(function(){$('btnESave').disabled=false;});
+});
+
+$('btnReset').addEventListener('click',function(){ed=null;$('cEdit').classList.add('hide');$('phone').value='';$('hits').innerHTML='';hits=[];curPhone='';$('cNew').classList.add('hide');off('fMsg');off('nMsg');$('phone').focus();loadQ();});
 loadQ();setInterval(loadQ,60000);
 })();
 </script>

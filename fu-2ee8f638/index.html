@@ -36,6 +36,12 @@ button:disabled{opacity:.5}
 .tag.sitting{border-color:#b42318;color:#b42318}.tag.later,.tag.advised{border-color:var(--teal);color:var(--teal)}.tag.recall{border-color:#8a5a00;color:#8a5a00}
 .reason{font-size:15px}
 .hist{font-size:13px;color:var(--muted)}
+.last{font-size:14px;background:#f5f7f8;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}
+.last b{color:var(--navy);font-weight:600}
+.tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:8px;font-size:14px}
+.tl li{position:relative}.tl li:before{content:"";position:absolute;left:-20px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--teal)}
+.tl li.v:before{background:var(--navy)}.tl .d{font-size:12px;color:var(--muted)}
+button.lnk{border:0;padding:4px 0;background:none;color:var(--teal);font-size:14px;justify-content:flex-start}
 .msg{display:none;border-radius:8px;padding:10px 12px;font-size:15px}
 .msg.on{display:block}.msg.err{background:#fdecea;color:var(--warn)}.msg.okk{background:#e7f5ee;color:var(--ok)}.msg.wrn{background:#fff6e5;color:#8a5a00}
 .note{font-size:14px;color:var(--muted)}
@@ -97,12 +103,33 @@ $('btnRefresh').addEventListener('click',load);
 var OUT=[['Messaged','WhatsApp sent, no reply yet'],['Booked','Appointment booked (date)'],['Will come later','Will come later (date)'],['Started','Already started treatment'],['Not interested','Not interested'],['No answer','No answer / not reachable'],['Call later','Call again on (date)'],['Stop messages','Asked to stop messages']];
 var NEEDS_DATE={'Booked':1,'Will come later':1,'Call later':1};
 var KIND={sitting:'Sitting overdue',later:'Was to come later',advised:'Advised, not started',recall:'6-month recall'};
+function contactLine(x){return nice(x.date)+' · '+(x.channel||'')+' · '+x.outcome+(x.next?' ('+nice(x.next)+')':'')+(x.note?' – “'+x.note+'”':'')+(x.by?' · '+x.by:'');}
+function visitLine(v){var t=[];if(v.cc)t.push('Came for: '+v.cc);if(v.dx)t.push('Diagnosis: '+v.dx);if(v.adv)t.push((v.advType==='Treatment'?'Treatment: ':'Advised: ')+v.adv);if(v.notes)t.push('Note: '+v.notes);return t.join(' · ')||'Visit saved';}
+function brief(it,s){
+ var H=it.history||[],V=it.visits||[],last=H[0],lv=V[0],note=(lv&&lv.notes)||it.planNote;
+ var h='<div class="last">'+
+  (lv?'<div><b>Last visit '+esc(nice(lv.date))+(lv.doctor?' · '+esc(lv.doctor):'')+':</b> '+esc(visitLine(lv))+'</div>':'')+
+  (it.planNote&&it.planNote!==(lv&&lv.notes)?'<div><b>Plan note:</b> '+esc(it.planNote)+'</div>':'')+
+  '<div><b>Last contact:</b> '+(last?esc(contactLine(last)):'No call or message yet')+'</div>'+
+ '</div>';
+ var n=H.length+V.length;
+ if(n>1){
+  h+='<button type="button" class="lnk" data-act="hist">'+(s.hist?'Hide history ▴':'Full history ('+n+') ▾')+'</button>';
+  if(s.hist){
+   var ev=V.map(function(v){return {d:v.date,v:1,t:visitLine(v),w:'Visit'+(v.type?' ('+v.type+')':'')+(v.doctor?' · '+v.doctor:'')};})
+    .concat(H.map(function(x){return {d:x.date,v:0,t:x.outcome+(x.next?' → '+nice(x.next):'')+(x.note?' – “'+x.note+'”':''),w:(x.channel||'Contact')+(x.treatment?' · '+x.treatment:'')+(x.by?' · '+x.by:'')};}))
+    .sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:b.v-a.v;});
+   h+='<ul class="tl">'+ev.map(function(e){return '<li'+(e.v?' class="v"':'')+'><div class="d">'+esc(nice(e.d))+' · '+esc(e.w)+'</div>'+esc(e.t)+'</li>';}).join('')+'</ul>';
+  }
+ }
+ return h;
+}
 function card(it,i){
  var s=state[it.planId]||(state[it.planId]={outcome:'',channel:'',date:'',note:'',open:false,msg:it.message});
  var h='<div class="card" data-i="'+i+'">'+
  '<div class="who"><div><b>'+esc(it.name)+'</b>'+(it.age?' <span class="note">'+esc(it.age)+'y</span>':'')+'<br><span class="note">'+esc(it.phone)+'</span></div><span class="tag '+it.kind+'">'+esc(KIND[it.kind]||it.kind)+'</span></div>'+
  '<div class="reason">'+esc(it.reason)+' <span class="note">· try '+it.attempt+' of '+it.of+'</span></div>'+
- (it.history.length?'<div class="hist">'+it.history.map(function(x){return esc(nice(x.date)+' · '+(x.channel||'')+' · '+x.outcome+(x.note?' – '+x.note:'')+(x.by?' ('+x.by+')':''));}).join('<br>')+'</div>':'')+
+ brief(it,s)+
  '<div class="row"><a class="btn wa" data-act="wa" href="#">WhatsApp</a><a class="btn" data-act="call" href="tel:+91'+esc(it.phone)+'">Call</a><button type="button" data-act="msg">'+(s.open?'Hide message':'See / edit message')+'</button></div>'+
  (s.open?'<textarea data-f="msg">'+esc(s.msg)+'</textarea><div class="row"><button type="button" data-act="copy">Copy message</button></div>':'')+
  '<div class="note">After the call or message, tap what happened:</div>'+
@@ -129,6 +156,7 @@ $('list').addEventListener('click',function(e){
  if(act==='wa'){e.preventDefault();s.channel='WhatsApp';window.open('https://wa.me/91'+it.phone+'?text='+encodeURIComponent(s.msg),'_blank');if(!s.outcome){s.outcome='Messaged';render();}return;}
  if(act==='call'){s.channel='Call';return;}
  if(act==='msg'){s.open=!s.open;render();return;}
+ if(act==='hist'){s.hist=!s.hist;render();return;}
  if(act==='copy'){var t=s.msg;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){say('Message copied.');}).catch(function(){say('Could not copy. Select the text and copy it.','wrn');});return;}
  if(act==='save'){
   if(NEEDS_DATE[s.outcome]&&!s.date){say('Choose the date first.','wrn');return;}

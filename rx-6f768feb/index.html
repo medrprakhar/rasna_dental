@@ -44,6 +44,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible,summary:focus-visib
 .msg.err{background:#fde8e6;color:var(--warn)}
 .msg.okk{background:#e3f4ea;color:var(--ok)}
 .note{font-size:12px;color:var(--muted)}
+.casebox{border-left:4px solid #c9a227}
+@media print{.casebox{display:none!important}}
 .pill{font-size:12px;border-radius:999px;padding:3px 10px;border:1px solid var(--line);background:var(--chip);cursor:pointer}
 .pill.good{border-color:var(--ok);color:var(--ok)}
 .pill.bad{border-color:var(--warn);color:var(--warn)}
@@ -205,6 +207,12 @@ details.more .grid2{margin-top:10px}
    <details class="more" id="moreBox" style="margin-top:10px"><summary id="moreSum">More patient details</summary><div class="grid2" id="moreFields"></div></details>
   </section>
 
+  <section class="casebox">
+   <div class="row sp" style="margin-bottom:6px"><h2 style="margin:0">Dr. notes (all visits)</h2><button class="btn sm" id="btnCaseToday" type="button">+ Today's note</button></div>
+   <p class="note" style="margin:0 0 6px">Private, never printed. Opens filled in on every visit, and you can edit any line.</p>
+   <textarea id="inCase" style="min-height:90px;width:100%" placeholder="Notes about this patient that you want to see next time"></textarea>
+  </section>
+
   <section>
    <h2>This visit</h2>
    <div class="grid2">
@@ -238,7 +246,7 @@ details.more .grid2{margin-top:10px}
   <section>
    <h2>Advice, treatment and notes</h2>
    <label class="f">Advice / Treatment done (prints on the prescription)<textarea id="pAdv" style="min-height:80px"></textarea></label>
-   <label class="f" style="margin-top:8px">Notes (not printed, visible only here and in your sheet)<textarea id="inNotes" style="min-height:60px"></textarea></label>
+   <textarea id="inNotes" style="display:none"></textarea>
   </section>
 
   <div class="msg" id="fit">Too many medicines for one page. Remove some or shorten the notes before printing.</div>
@@ -438,6 +446,7 @@ var SYS=['Patient ID','Registered on','Last updated'];
 var OLD_AZ='Aadhaar (last 4 digits only)';
 function fixPts(a){(a||[]).forEach(function(p){if(p&&p[OLD_AZ]!==undefined)delete p[OLD_AZ];});return a;}
 var VISIT_FIELDS=['Chief complaint','Diagnosis','Treatment done'];
+var CASEF='Notes',caseOrig='';
 var RGNONE='Patient insists on not getting any x-ray done for now';
 var RGOWN='Patient already has a radiograph';
 var rg={opg:true,iopa:false,none:false,own:false};
@@ -555,7 +564,7 @@ function inputFor(f,idx){
 }
 function renderForm(){
  var m='',o='',n=0;
- fields.forEach(function(f,i){if(VISIT_FIELDS.indexOf(f.label)>=0)return;if(f.group==='main')m+=inputFor(f,i);else{o+=inputFor(f,i);n++;}});
+ fields.forEach(function(f,i){if(VISIT_FIELDS.indexOf(f.label)>=0||f.label===CASEF)return;if(f.group==='main')m+=inputFor(f,i);else{o+=inputFor(f,i);n++;}});
  $('mainFields').innerHTML=m;$('moreFields').innerHTML=o;
  $('moreSum').textContent='More patient details ('+n+')';
  $('moreBox').style.display=n?'':'none';
@@ -603,12 +612,12 @@ $('res').addEventListener('click',function(e){
 function loadPatient(p,fresh){
  patient={};Object.keys(p).forEach(function(k){if(SYS.indexOf(k)<0)patient[k]=p[k];});
  currentId=p['Patient ID']||'';showAll=false;editingVisitId='';rx=[];$('pAdv').value='';$('inCC').value='';$('inDx').value='';$('inNotes').value='';resetRg();dupArmed=false;
- $('search').value='';renderSearch();renderForm();renderRx();renderPast();sayOff();
+ $('search').value='';renderSearch();renderForm();renderRx();renderPast();sayOff();loadCase();
  touched=false;afterLoad(fresh);
 }
 function newPatient(){
  touched=false;patient={};currentId='';editingVisitId='';rx=[];$('pAdv').value='';$('inCC').value='';$('inDx').value='';$('inNotes').value='';resetRg();$('vDateIn').value=todayISO();dupArmed=false;
- $('search').value='';renderSearch();renderForm();renderRx();renderPast();sayOff();
+ $('search').value='';renderSearch();renderForm();renderRx();renderPast();sayOff();loadCase();
 }
 var showAll=false;
 var editingVisitId='';
@@ -625,6 +634,23 @@ function editVisit(v){
  say('Editing the visit of '+fmtDate(v['Visit date'])+'. Make changes, then Save or Print — this same visit will be updated.','ok');
  try{$('inCC').scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
 }
+function caseFromVisits(){
+ if(!currentId)return '';
+ return visits.filter(function(v){return v['Patient ID']===currentId&&String(v['Notes']||'').trim();}).sort(function(a,b){return String(a['Visit date']).localeCompare(String(b['Visit date']));}).map(function(v){return shortDate(v['Visit date'])+String(v['Notes']).trim();}).join('\n');
+}
+function loadCase(){
+ var t=String(patient[CASEF]||'').trim();
+ if(!t){t=caseFromVisits();if(t)patient[CASEF]=t;}
+ caseOrig=t;
+ $('inCase').value=t;
+}
+function visitNote(){
+ var cur=$('inCase').value.trim(),add='';
+ if(cur!==caseOrig){var base={};caseOrig.split('\n').forEach(function(l){base[l.trim()]=1;});add=cur.split('\n').filter(function(l){l=l.trim();return l&&!base[l]&&!/^\d{1,2} [A-Z][a-z]{2}:$/.test(l);}).join('\n').trim();}
+ var old=editingVisitId?$('inNotes').value.trim():'';
+ return add?(old?old+'\n'+add:add):old;
+}
+function shortDate(iso){var d=iso?new Date(String(iso).slice(0,10)+'T00:00:00'):new Date();if(isNaN(d))return '';return d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+': ';}
 function renderPast(){
  var box=$('past');
  if(!currentId){box.innerHTML='';return;}
@@ -727,7 +753,7 @@ $('rxlist').addEventListener('click',function(e){
 $('dOk').addEventListener('click',commit);$('dCancel').addEventListener('click',closeDlg);
 
 function medsText(){return rx.map(function(m){return title(m)+(summary(m)?' - '+summary(m):'')+(m.note?' ('+m.note+')':'');}).join('; ');}
-function buildVisit(name,date){return {'Patient ID':currentId,'Visit date':date,'Patient name':name,'Doctor':$('vDoc').value,'Chief complaint':$('inCC').value.trim(),'Diagnosis':$('inDx').value.trim(),'Medicines':medsText(),'X-ray':rgText(),'Advice':$('pAdv').value.trim(),'Notes':$('inNotes').value.trim(),'Medicines data':JSON.stringify(rx),'Visit ID':editingVisitId||undefined};}
+function buildVisit(name,date){return {'Patient ID':currentId,'Visit date':date,'Patient name':name,'Doctor':$('vDoc').value,'Chief complaint':$('inCC').value.trim(),'Diagnosis':$('inDx').value.trim(),'Medicines':medsText(),'X-ray':rgText(),'Advice':$('pAdv').value.trim(),'Notes':(function(){var n=visitNote();$('inNotes').value=n;return n;})(),'Medicines data':JSON.stringify(rx),'Visit ID':editingVisitId||undefined};}
 function saveAll(thenPrint){
  sayOff();
  var name=(patient['Name']||'').trim();
@@ -745,7 +771,7 @@ function saveAll(thenPrint){
  if($('inDx').value.trim())rec['Diagnosis']=$('inDx').value.trim();
  if($('pAdv').value.trim())rec['Treatment done']=$('pAdv').value.trim();
  var date=$('vDateIn').value||todayISO();
- var hasVisit=rx.length>0||$('pAdv').value.trim()||$('inCC').value.trim()||$('inDx').value.trim()||$('inNotes').value.trim()||invText();
+ var hasVisit=rx.length>0||$('pAdv').value.trim()||$('inCC').value.trim()||$('inDx').value.trim()||visitNote()||invText();
  var finishPrint=function(){if(thenPrint)window.print();};
  return api('savePatient',{record:rec}).then(function(j){
   var r=j.record;currentId=r['Patient ID'];
@@ -756,7 +782,7 @@ function saveAll(thenPrint){
   var visit=buildVisit(name,date);
   return api('saveVisit',{visit:visit}).then(function(v){if(connected){var nv=v.visit||visit;var k=-1;if(nv['Visit ID'])visits.forEach(function(x,j){if(x['Visit ID']===nv['Visit ID'])k=j;});if(k>=0)visits[k]=nv;else visits.push(nv);editingVisitId=nv['Visit ID']||editingVisitId;}return v;});
  }).then(function(){
-  renderPast();
+  renderPast();caseOrig=$('inCase').value.trim();
   if(connected&&hasVisit&&currentId){api('queueStatus',{patientId:currentId,status:'Done'}).then(function(){qCount();}).catch(function(){});}
   say((connected?'Saved to your Google Sheet. ':'Saved in this browser. ')+'Patient ID '+currentId+'.','ok');
   setPill();finishPrint();
@@ -771,6 +797,8 @@ function saveAll(thenPrint){
 $('btnSave').addEventListener('click',function(){saveAll(false);});
 $('btnPrint').addEventListener('click',function(){saveAll(true);});
 $('btnNew').addEventListener('click',newPatient);
+$('inCase').addEventListener('input',function(){patient[CASEF]=this.value;dupArmed=false;});
+$('btnCaseToday').addEventListener('click',function(){var el=$('inCase'),v=el.value.replace(/\s+$/,'');el.value=(v?v+'\n':'')+shortDate();patient[CASEF]=el.value;el.focus();try{el.setSelectionRange(el.value.length,el.value.length);el.scrollTop=el.scrollHeight;}catch(e){}});
 
 $('btnFields').addEventListener('click',function(){renderFieldList();$('nfErr').className='msg err';$('ovField').classList.add('on');$('nfName').focus();});
 $('nfType').addEventListener('change',function(){$('nfOpts').style.display=this.value==='select'?'':'none';});

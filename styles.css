@@ -27,3 +27,17 @@
 .js .sb-r{opacity:0;transform:translateY(16px);transition:opacity .6s ease var(--d,0s),transform .6s ease var(--d,0s)}.js .sb-r.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.js .sb-r{opacity:1;transform:none;transition:none}.sb-card,.sb-ic,.sb-go i,.sb-btn{transition:none}.sb-card:hover,.sb-btn:hover{transform:none}}
 .flex-none{flex:none}.w-9{width:2.25rem}.h-9{height:2.25rem}.w-11{width:2.75rem}.h-11{height:2.75rem}.bg-dental-50{background-color:var(--color-dental-50)}
+/* ---- motion v2: WhatsApp pulse, hero entrance, plan steps ---- */
+a[aria-label="Chat with Rasna Dental Care on WhatsApp"]{isolation:isolate}
+a[aria-label="Chat with Rasna Dental Care on WhatsApp"]::after{content:"";position:absolute;inset:0;border-radius:50%;background:#15803d;z-index:-1;animation:sbPulse 3.2s ease-out 1.5s infinite}
+@keyframes sbPulse{0%{transform:scale(1);opacity:.55}70%,100%{transform:scale(1.7);opacity:0}}
+.sb-in{animation:sbUp .5s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--d,0s)}
+.sb-in.mv{animation-name:sbMove}
+@keyframes sbUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes sbMove{from{transform:translateY(10px)}to{transform:none}}
+.sb-step{overflow:hidden}
+.sb-step::before{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:linear-gradient(90deg,var(--color-dental-700),#34d399);transform:scaleX(0);transform-origin:left;transition:transform .7s ease var(--ld,0s)}
+.sb-step.in::before{transform:scaleX(1)}
+.sb-step.in .sb-num{animation:sbPop .45s cubic-bezier(.34,1.56,.64,1) var(--ld,0s) both}
+@keyframes sbPop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){a[aria-label="Chat with Rasna Dental Care on WhatsApp"]::after,.sb-in,.sb-step.in .sb-num{animation:none}.sb-step::before{transition:none;transform:none}}

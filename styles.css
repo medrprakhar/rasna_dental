@@ -41,3 +41,12 @@ a[aria-label="Chat with Rasna Dental Care on WhatsApp"]::after{content:"";positi
 .sb-step.in .sb-num{animation:sbPop .45s cubic-bezier(.34,1.56,.64,1) var(--ld,0s) both}
 @keyframes sbPop{0%{transform:scale(.6)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){a[aria-label="Chat with Rasna Dental Care on WhatsApp"]::after,.sb-in,.sb-step.in .sb-num{animation:none}.sb-step::before{transition:none;transform:none}}
+/* ---- trim: compact treatments, slim strip ---- */
+.sb-pills{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center;margin-top:1.75rem}
+.sb-pill{display:inline-flex;align-items:center;gap:.5rem;padding:.55rem 1rem;border-radius:999px;background:#fff;border:1px solid #e2e8f0;color:var(--color-dental-800);font-weight:600;font-size:.93rem;text-decoration:none;transition:transform .2s,border-color .2s,box-shadow .2s,background .2s}
+.sb-pill i{color:var(--color-dental-700);font-size:.9rem}
+.sb-pill:hover{transform:translateY(-2px);border-color:#8fd3c8;background:var(--color-dental-50);box-shadow:0 8px 18px -10px rgba(15,118,110,.45)}
+.sb-strip{display:grid;gap:.6rem;margin-top:1.5rem}@media(min-width:768px){.sb-strip{grid-template-columns:repeat(3,1fr)}}
+.sb-li{display:flex;align-items:center;gap:.75rem;padding:.8rem 1rem;border-radius:.9rem;background:#fff7ed;border:1px solid #fed7aa;color:#7c2d12;font-weight:600;font-size:.93rem;text-decoration:none;transition:transform .2s,box-shadow .2s}
+.sb-li i.fa-arrow-right{margin-left:auto;transition:transform .2s}.sb-li:hover{transform:translateY(-2px);box-shadow:0 8px 18px -10px rgba(194,65,12,.4)}.sb-li:hover i.fa-arrow-right{transform:translateX(3px)}
+@media(prefers-reduced-motion:reduce){.sb-pill,.sb-li,.sb-li i{transition:none}.sb-pill:hover,.sb-li:hover{transform:none}}

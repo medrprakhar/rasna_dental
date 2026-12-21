@@ -207,6 +207,12 @@ details.more .grid2{margin-top:10px}
    <details class="more" id="moreBox" style="margin-top:10px"><summary id="moreSum">More patient details</summary><div class="grid2" id="moreFields"></div></details>
   </section>
 
+  <section>
+   <h2>Reference (how did the patient hear about us?)</h2>
+   <div class="chips" id="refChips"></div>
+   <input type="text" id="refDetail" style="margin-top:8px;width:100%;display:none" autocomplete="off">
+  </section>
+
   <section class="casebox">
    <div class="row sp" style="margin-bottom:6px"><h2 style="margin:0">Dr. notes (all visits)</h2><button class="btn sm" id="btnCaseToday" type="button">+ Today's note</button></div>
    <p class="note" style="margin:0 0 6px">Private, never printed. Opens filled in on every visit, and you can edit any line.</p>
@@ -458,7 +464,7 @@ var DEFAULT_FIELDS=[
  F('Name','text','main'),F('Age','text','main'),F('Sex','select','main',['Male','Female','Other']),F('Phone','tel','main'),F('Address','text','main'),F('Medical history (PMH)','long','main'),
  F('Alternate phone','tel','more'),F('Email','text','more'),F('City or village','text','more'),F('Occupation','text','more'),F('Date of birth','date','more'),
  F('Blood group','select','more',['A+','A-','B+','B-','O+','O-','AB+','AB-']),F('Aadhaar number','aadhaar','more'),
- F('Referral source','select','more',['Google search','Google Maps','Instagram','Facebook','WhatsApp','Friend or family','Doctor referral','Walk-in','Other']),
+ F('Referral source','select','more',['Instagram','Facebook','Google','ChatGPT','Other AI','Print media','Medical shop','Compounder','Friend','Dr. Rasna previous patient','District Hospital','Other']),F('Referral details','text','more'),
  F('Chief complaint','long','more'),F('Diagnosis','long','more'),F('Allergies','text','more'),F('Habits (tobacco, gutkha, alcohol)','text','more'),
  F('Treatment plan','long','more'),F('Treatment done','long','more'),F('Next visit date','date','more'),F('WhatsApp reminders consent','select','more',['Yes','No']),F('Notes','long','more')
 ];
@@ -480,6 +486,15 @@ function saveLib(){jset(LIBKEY,lib);}
 var cfg=jget('rasna_cfg',{url:'',token:''});
 var fields=jget('rasna_fields_v2',null);if(!Array.isArray(fields)||!fields.length)fields=JSON.parse(JSON.stringify(DEFAULT_FIELDS));
 fields.forEach(function(f){if(f.label===OLD_AZ){f.label='Aadhaar number';f.type='aadhaar';}});
+var REFF='Referral source',REFD='Referral details';
+var REF_OPTS=['Instagram','Facebook','Google','ChatGPT','Other AI','Print media','Medical shop','Compounder','Friend','Dr. Rasna previous patient','District Hospital','Other'];
+var REF_HINT={'Instagram':'Which reel or post? (paste link or describe it)','Facebook':'Which post or ad?','Google':'What did they search? (e.g. TMJ doctor near me)','ChatGPT':'What did they ask ChatGPT?','Other AI':'Which AI (Gemini etc.) and what they asked','Print media':'Which newspaper, pamphlet or hoarding?','Medical shop':'Name of the medical shop','Compounder':'Name of the compounder (and where he works)','Friend':'Friend\'s name','Dr. Rasna previous patient':'Old patient\'s name or year (optional)','District Hospital':'Which doctor or department?','Other':'Details'};
+function fixRef(fs){var ch=false,i=-1;fs.forEach(function(f,k){if(f.label===REFF)i=k;});
+ if(i<0){fs.push({label:REFF,type:'select',group:'more',options:REF_OPTS.slice(),core:true});i=fs.length-1;ch=true;}
+ else if((fs[i].options||[]).join('|')!==REF_OPTS.join('|')){fs[i].type='select';fs[i].options=REF_OPTS.slice();ch=true;}
+ if(!fs.some(function(f){return f.label===REFD;})){fs.splice(i+1,0,{label:REFD,type:'text',group:'more',options:[],core:true});ch=true;}
+ return ch;}
+var refFixedLocal=fixRef(fields);if(refFixedLocal)jset('rasna_fields_v2',fields);
 var connected=!!cfg.url;
 var patients=connected?[]:fixPts(jget('rasna_local_patients',[]));
 var visits=connected?[]:jget('rasna_local_visits',[]);
@@ -536,6 +551,7 @@ function applyRemote(j){
   if(!h||SYS.indexOf(h)>=0||h===OLD_AZ)return;
   if(!f.some(function(x){return x.label===h;})){f.push({label:h,type:'text',group:'more',options:[],core:false});needPush=true;}
  });
+ if(fixRef(f))needPush=true;
  fields=f;jset('rasna_fields_v2',fields);
  if(needPush)pushFields();
 }
@@ -564,11 +580,21 @@ function inputFor(f,idx){
 }
 function renderForm(){
  var m='',o='',n=0;
- fields.forEach(function(f,i){if(VISIT_FIELDS.indexOf(f.label)>=0||f.label===CASEF)return;if(f.group==='main')m+=inputFor(f,i);else{o+=inputFor(f,i);n++;}});
+ fields.forEach(function(f,i){if(VISIT_FIELDS.indexOf(f.label)>=0||f.label===CASEF||f.label===REFF||f.label===REFD)return;if(f.group==='main')m+=inputFor(f,i);else{o+=inputFor(f,i);n++;}});
  $('mainFields').innerHTML=m;$('moreFields').innerHTML=o;
  $('moreSum').textContent='More patient details ('+n+')';
  $('moreBox').style.display=n?'':'none';
+ renderRef();
  renderPrintHead();
+}
+function renderRef(){
+ var cur=patient[REFF]||'',c=$('refChips');c.innerHTML='';
+ var opts=REF_OPTS.slice();if(cur&&opts.indexOf(cur)<0)opts.push(cur);
+ opts.forEach(function(o){var b=document.createElement('button');b.type='button';b.className='chip';b.textContent=o;b.setAttribute('aria-pressed',o===cur?'true':'false');
+  b.addEventListener('click',function(){patient[REFF]=(patient[REFF]===o)?'':o;dupArmed=false;renderRef();if(patient[REFF])$('refDetail').focus();if(typeof scheduleAuto==='function')setTimeout(scheduleAuto,0);});c.appendChild(b);});
+ var d=$('refDetail');d.value=patient[REFD]||'';
+ d.placeholder=cur?(REF_HINT[cur]||'Details'):'';
+ d.style.display=(cur||d.value)?'':'none';
 }
 function renderPrintHead(){
  $('vName').textContent=patient['Name']||'';
@@ -798,6 +824,7 @@ $('btnSave').addEventListener('click',function(){saveAll(false);});
 $('btnPrint').addEventListener('click',function(){saveAll(true);});
 $('btnNew').addEventListener('click',newPatient);
 $('inCase').addEventListener('input',function(){patient[CASEF]=this.value;dupArmed=false;});
+$('refDetail').addEventListener('input',function(){patient[REFD]=this.value;dupArmed=false;});
 $('btnCaseToday').addEventListener('click',function(){var el=$('inCase'),v=el.value.replace(/\s+$/,'');el.value=(v?v+'\n':'')+shortDate();patient[CASEF]=el.value;el.focus();try{el.setSelectionRange(el.value.length,el.value.length);el.scrollTop=el.scrollHeight;}catch(e){}});
 
 $('btnFields').addEventListener('click',function(){renderFieldList();$('nfErr').className='msg err';$('ovField').classList.add('on');$('nfName').focus();});

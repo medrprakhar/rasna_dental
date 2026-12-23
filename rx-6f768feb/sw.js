@@ -1,5 +1,5 @@
 /* Rasna Prescription: always load the newest version when online; open the last saved copy when the internet is down. */
-var CACHE = 'rasna-rx-v2';
+var CACHE = 'rasna-rx-v3';
 self.addEventListener('install', function (e) { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', function (e) {

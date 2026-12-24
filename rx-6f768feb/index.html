@@ -590,12 +590,33 @@ function pushFields(){
  return api('saveFields',{fields:payload}).catch(function(){queue('saveFields',{fields:payload});});
 }
 function queue(action,payload){pending.push({action:action,payload:payload});jset('rasna_pending',pending);setPill();}
-function retryPending(){
+/* Offline waiting list: an item stays stored until the sheet confirms it. offKey ties items to the patient on screen, so saving twice offline replaces instead of duplicating. */
+var offKey='',syncing=null;
+function dropPending(key){if(!key)return;pending=pending.filter(function(x){return x.key!==key;});jset('rasna_pending',pending);}
+function queueSave(rec,visit){
+ if(!offKey)offKey='L'+Date.now();
+ dropPending(offKey);
+ pending.push({action:'savePatient',payload:{record:rec},visit:visit||null,key:offKey});jset('rasna_pending',pending);setPill();
+}
+function sendItem(item){
+ return api(item.action,item.payload).then(function(j){
+  var id=j.record&&j.record['Patient ID'],mine=item.key&&item.key===offKey;
+  if(!item.key||!id)return j;
+  if(mine&&!currentId){currentId=id;renderPrintHead();}
+  if(!item.visit){if(mine)offKey='';return j;}
+  var visit=Object.assign({},item.visit,{'Patient ID':id});
+  item.payload.record=Object.assign({},item.payload.record,{'Patient ID':id});item.visit=visit;jset('rasna_pending',pending);
+  return api('saveVisit',{visit:visit}).then(function(v){
+   var nv=(v&&v.visit)||visit;if(item.key===offKey){editingVisitId=nv['Visit ID']||editingVisitId;offKey='';}return v;});
+ });
+}
+function retryPending(quiet){
+ if(syncing)return syncing;
  if(!connected||!pending.length)return Promise.resolve();
- var q=pending.slice();pending=[];jset('rasna_pending',pending);
- var chain=Promise.resolve();
- q.forEach(function(item){chain=chain.then(function(){return api(item.action,item.payload);}).catch(function(){pending.push(item);jset('rasna_pending',pending);});});
- return chain.then(function(){setPill();if(!pending.length&&connected){return remoteLoad().then(applyRemote).then(function(){renderForm();renderSearch();renderPast();});}}).catch(function(){setPill();});
+ var q=pending.slice(),chain=Promise.resolve();
+ q.forEach(function(item){chain=chain.then(function(){if(pending.indexOf(item)<0)return;return sendItem(item).then(function(){pending=pending.filter(function(x){return x!==item;});jset('rasna_pending',pending);});}).catch(function(){});});
+ syncing=chain.then(function(){syncing=null;setPill();if(!pending.length){return remoteLoad().then(applyRemote).then(function(){if(!quiet)renderForm();renderSearch();renderPast();});}}).catch(function(){syncing=null;setPill();});
+ return syncing;
 }
 
 function inputFor(f,idx){
@@ -665,12 +686,12 @@ $('res').addEventListener('click',function(e){
 });
 function loadPatient(p,fresh){
  patient={};Object.keys(p).forEach(function(k){if(SYS.indexOf(k)<0)patient[k]=p[k];});
- currentId=p['Patient ID']||'';showAll=false;editingVisitId='';rx=[];$('pAdv').value='';$('inCC').value='';$('inDx').value='';$('inNotes').value='';resetRg();dupArmed=false;
+ offKey='';currentId=p['Patient ID']||'';showAll=false;editingVisitId='';rx=[];$('pAdv').value='';$('inCC').value='';$('inDx').value='';$('inNotes').value='';resetRg();dupArmed=false;
  $('search').value='';renderSearch();renderForm();renderRx();renderPast();sayOff();loadCase();
  touched=false;afterLoad(fresh);
 }
 function newPatient(){
- touched=false;patient={};currentId='';editingVisitId='';rx=[];$('pAdv').value='';$('inCC').value='';$('inDx').value='';$('inNotes').value='';resetRg();$('vDateIn').value=todayISO();dupArmed=false;
+ touched=false;offKey='';patient={};currentId='';editingVisitId='';rx=[];$('pAdv').value='';$('inCC').value='';$('inDx').value='';$('inNotes').value='';resetRg();$('vDateIn').value=todayISO();dupArmed=false;
  $('search').value='';renderSearch();renderForm();renderRx();renderPast();sayOff();loadCase();
 }
 var showAll=false;
@@ -809,6 +830,7 @@ $('dOk').addEventListener('click',commit);$('dCancel').addEventListener('click',
 function medsText(){return rx.map(function(m){return title(m)+(summary(m)?' - '+summary(m):'')+(m.note?' ('+m.note+')':'');}).join('; ');}
 function buildVisit(name,date){return {'Patient ID':currentId,'Visit date':date,'Patient name':name,'Doctor':$('vDoc').value,'Chief complaint':$('inCC').value.trim(),'Diagnosis':$('inDx').value.trim(),'Medicines':medsText(),'X-ray':rgText(),'Advice':$('pAdv').value.trim(),'Notes':(function(){var n=visitNote();$('inNotes').value=n;return n;})(),'Medicines data':JSON.stringify(rx),'Visit ID':editingVisitId||undefined};}
 function saveAll(thenPrint){
+ if(syncing&&offKey)return syncing.then(function(){return saveAll(thenPrint);});
  sayOff();
  var name=(patient['Name']||'').trim();
  if(!name){say('Enter the patient name before saving.','err');return Promise.resolve();}
@@ -836,15 +858,16 @@ function saveAll(thenPrint){
   var visit=buildVisit(name,date);
   return api('saveVisit',{visit:visit}).then(function(v){if(connected){var nv=v.visit||visit;var k=-1;if(nv['Visit ID'])visits.forEach(function(x,j){if(x['Visit ID']===nv['Visit ID'])k=j;});if(k>=0)visits[k]=nv;else visits.push(nv);editingVisitId=nv['Visit ID']||editingVisitId;}return v;});
  }).then(function(){
+  dropPending(offKey);offKey='';
   renderPast();caseOrig=$('inCase').value.trim();
   if(connected&&hasVisit&&currentId){api('queueStatus',{patientId:currentId,status:'Done'}).then(function(){qCount();}).catch(function(){});}
   say((connected?'Saved to your Google Sheet. ':'Saved in this browser. ')+'Patient ID '+currentId+'.','ok');
   setPill();finishPrint();
  }).catch(function(err){
   var visit=hasVisit?buildVisit(name,date):null;
-  if(!currentId){queue('savePatient',{record:rec});}
-  if(visit&&currentId)queue('saveVisit',{visit:visit});
-  say('Could not reach your Google Sheet ('+err.message+'). The record is waiting and will be sent when you tap the status button.','err');
+  if(currentId)rec['Patient ID']=currentId;
+  queueSave(rec,visit);
+  say('Could not reach your Google Sheet ('+err.message+'). The record is waiting and will be sent by itself when the internet is back.','err');
   setPill();finishPrint();
  });
 }
@@ -964,6 +987,8 @@ function startup(){
   say('Could not load from your Google Sheet ('+err.message+'). You can still write and print prescriptions.','err');
  });
 }
+function autoRetry(){if(syncing||!connected||!pending.length||navigator.onLine===false)return;retryPending(true);}
+window.addEventListener('online',function(){setTimeout(autoRetry,3000);});setInterval(autoRetry,60000);
 $('vDateIn').value=todayISO();
 renderLib();renderRg();renderForm();renderRx();renderPast();fit();
 startup();
@@ -1001,12 +1026,14 @@ function scheduleAuto(){touched=true;clearTimeout(autoT);autoT=setTimeout(autoSa
 function autoSave(){
  if(!currentId){autoMsg('');return;}
  var name=(patient['Name']||'').trim();if(!name){autoMsg('');return;}
+ if(offKey&&syncing){syncing.then(autoSave);return;}
  if(autoBusy){autoAgain=true;return;}
  autoBusy=true;
  var rec=Object.assign({},patient);rec['Patient ID']=currentId;
  var az=String(patient['Aadhaar number']||'').replace(/\D/g,'');if(az&&az.length!==12)delete rec['Aadhaar number'];else if(az)rec['Aadhaar number']=az;
  var hasVisit=rx.length>0||$('pAdv').value.trim()||$('inCC').value.trim()||$('inDx').value.trim()||$('inNotes').value.trim()||invText();
  var date=$('vDateIn').value||todayISO(),pid=currentId;
+ if(offKey){queueSave(rec,hasVisit?buildVisit(name,date):null);autoBusy=false;autoAgain=false;autoMsg('Waiting for internet, will sync by itself');autoRetry();return;}
  api('savePatient',{record:rec}).then(function(j){
   if(currentId!==pid)return;
   var r=j.record,i=-1;patients.forEach(function(x,k){if(x['Patient ID']===pid)i=k;});if(i<0)patients.push(r);else patients[i]=r;
